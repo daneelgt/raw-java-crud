@@ -1,0 +1,14 @@
+# Classes compiladas
+out/
+bin/
+*.class
+
+# Bancos de dados (o produtos.db é criado sozinho ao rodar)
+*.db
+*.db-journal
+
+# Drivers: baixar e colocar em lib/ (link no README e em lib/LEIA-ME.txt)
+lib/*.jar
+
+# Arquivos de teste temporários
+grande.txt
