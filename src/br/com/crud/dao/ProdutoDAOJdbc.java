@@ -17,15 +17,27 @@ public class ProdutoDAOJdbc implements ProdutoDAO {
         criarTabelaSeNaoExistir();
     }
 
+    // Cada banco tem seu "sotaque" de SQL. O CREATE TABLE é onde eles mais diferem.
+    private static final String CRIAR_TABELA_SQLITE = """
+        CREATE TABLE IF NOT EXISTS produto (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            nome             TEXT    NOT NULL,
+            preco            REAL    NOT NULL,
+            quantidade_itens INTEGER NOT NULL
+        )
+        """;
+
+    private static final String CRIAR_TABELA_MYSQL = """
+        CREATE TABLE IF NOT EXISTS produto (
+            id               INT           AUTO_INCREMENT PRIMARY KEY,
+            nome             VARCHAR(100)  NOT NULL,
+            preco            DECIMAL(10,2) NOT NULL,
+            quantidade_itens INT           NOT NULL
+        ) CHARACTER SET utf8mb4
+        """;
+
     private void criarTabelaSeNaoExistir() {
-        String sql = """
-            CREATE TABLE IF NOT EXISTS produto (
-                id               INTEGER PRIMARY KEY AUTOINCREMENT,
-                nome             TEXT    NOT NULL,
-                preco            REAL    NOT NULL,
-                quantidade_itens INTEGER NOT NULL
-            )
-            """;
+        String sql = ConnectionFactory.ehSqlite() ? CRIAR_TABELA_SQLITE : CRIAR_TABELA_MYSQL;
         try (Connection conn = ConnectionFactory.getConnection();
              Statement st = conn.createStatement()) {
             st.execute(sql);
@@ -38,17 +50,18 @@ public class ProdutoDAOJdbc implements ProdutoDAO {
     @Override
     public Produto salvar(Produto p) {
         String sql = "INSERT INTO produto (nome, preco, quantidade_itens) VALUES (?, ?, ?)";
+        // RETURN_GENERATED_KEYS: "depois do INSERT, me devolve o id que você gerou".
+        // É o jeito padrão do JDBC, funciona em qualquer banco.
+        // (O antigo SELECT last_insert_rowid() só existia no SQLite.)
         try (Connection conn = ConnectionFactory.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             ps.setString(1, p.getNome());
             ps.setDouble(2, p.getPreco());
             ps.setInt(3, p.getQuantidadeItens());
             ps.executeUpdate();
 
-            // Pergunta ao SQLite qual id ele acabou de gerar
-            try (Statement st = conn.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT last_insert_rowid()")) {
+            try (ResultSet rs = ps.getGeneratedKeys()) {
                 if (rs.next()) p.setId(rs.getInt(1));
             }
             return p;

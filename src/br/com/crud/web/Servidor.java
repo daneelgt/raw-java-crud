@@ -1,5 +1,6 @@
 package br.com.crud.web;
 
+import br.com.crud.dao.ConnectionFactory;
 import br.com.crud.dao.ProdutoDAO;
 import br.com.crud.dao.ProdutoDAOJdbc;
 import com.sun.net.httpserver.HttpServer;
@@ -23,6 +24,7 @@ public class Servidor {
 
 
         System.out.println("Servidor rodando em http://localhost:" + porta + "/produtos");
+        System.out.println("Banco: " + ConnectionFactory.descricao());
         System.out.println("Ctrl+C para parar.");
     }
 }

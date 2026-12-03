@@ -12,3 +12,7 @@ lib/*.jar
 
 # Arquivos de teste temporários
 grande.txt
+
+# Configuração com senha (use os arquivos .exemplo como modelo)
+banco.properties
+banco-teste.properties

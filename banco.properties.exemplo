@@ -1,0 +1,6 @@
+# Para usar o MySQL: copie este arquivo como "banco.properties" e preencha.
+# Sem o banco.properties, o projeto usa o SQLite (produtos.db).
+# O banco.properties NÃO vai para o Git, porque tem a sua senha.
+url=jdbc:mysql://localhost:3306/loja
+usuario=nome
+senha=troque-esta-senha

@@ -1,0 +1,5 @@
+# Para rodar os testes também no MySQL: copie como "banco-teste.properties".
+# ATENÇÃO: use um banco SÓ de teste. Os testes APAGAM a tabela produto dele.
+url=jdbc:mysql://localhost:3306/loja_teste
+usuario=nome
+senha=troque-esta-senha

@@ -1,3 +1,7 @@
-Coloque aqui o driver do SQLite (não vai no Git):
+Coloque aqui os drivers (eles não vão para o Git):
 
+SQLite (obrigatório):
 https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.47.1.0/sqlite-jdbc-3.47.1.0.jar
+
+MySQL (só se for usar o MySQL):
+https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/9.6.0/mysql-connector-j-9.6.0.jar
