@@ -9,11 +9,11 @@ CREATE DATABASE IF NOT EXISTS loja       CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS loja_teste CHARACTER SET utf8mb4;
 
 -- Um usuário só para o projeto (não use o root no código!)
-CREATE USER IF NOT EXISTS 'nome'@'localhost' IDENTIFIED BY 'troque_essa_senha';
+CREATE USER IF NOT EXISTS 'crud'@'localhost' IDENTIFIED BY 'troque-esta-senha';
 
 -- Ele só pode mexer nesses dois bancos
-GRANT ALL PRIVILEGES ON loja.*       TO 'nome'@'localhost';
-GRANT ALL PRIVILEGES ON loja_teste.* TO 'nome'@'localhost';
+GRANT ALL PRIVILEGES ON loja.*       TO 'crud'@'localhost';
+GRANT ALL PRIVILEGES ON loja_teste.* TO 'crud'@'localhost';
 FLUSH PRIVILEGES;
 
 -- A tabela "produto" NÃO precisa ser criada aqui:

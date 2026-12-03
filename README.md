@@ -1,9 +1,9 @@
 # CRUD de Produtos em Java (sem framework)
 
 Projeto de estudo: um sistema para **cadastrar, listar, buscar, atualizar e remover produtos**, feito só com Java puro.
-Não usa Spring, Hibernate nem nenhum framework. A única coisa externa é o **driver do SQLite**, que é uma biblioteca (o "tradutor" entre o Java e o banco).
+Não usa Spring, Hibernate nem nenhum framework. As únicas coisas externas são os **drivers** do SQLite e do MySQL, que são bibliotecas (os "tradutores" entre o Java e o banco).
 
-O projeto foi construído em 6 etapas, e cada uma está explicada abaixo:
+O projeto foi construído em 7 etapas, e cada uma está explicada abaixo:
 
 1. **Console + memória**: um menu no terminal, com os dados guardados numa lista.
 2. **Banco de dados**: os dados passam a ser salvos num arquivo SQLite, usando JDBC.
@@ -11,6 +11,7 @@ O projeto foi construído em 6 etapas, e cada uma está explicada abaixo:
 4. **Testes automatizados**: um programa que testa o programa, sem JUnit.
 5. **Concorrência**: o servidor passa a atender vários pedidos ao mesmo tempo.
 6. **Robustez**: o servidor se protege de pedidos absurdos ou mal-intencionados.
+7. **MySQL**: o projeto passa a funcionar com SQLite ou MySQL, escolhido por um arquivo de configuração.
 
 ---
 
@@ -25,6 +26,7 @@ O projeto foi construído em 6 etapas, e cada uma está explicada abaixo:
 - [Etapa 4: testes automatizados](#etapa-4-testes-automatizados)
 - [Etapa 5: vários pedidos ao mesmo tempo (threads)](#etapa-5-vários-pedidos-ao-mesmo-tempo-threads)
 - [Etapa 6: robustez](#etapa-6-robustez)
+- [Etapa 7: migrando para o MySQL](#etapa-7-migrando-para-o-mysql)
 - [Erros que eu encontrei e o que aprendi com eles](#erros-que-eu-encontrei-e-o-que-aprendi-com-eles)
 - [Glossário](#glossário)
 - [Próximos passos](#próximos-passos)
@@ -49,12 +51,17 @@ Um cadastro de clientes, uma lista de tarefas, um estoque: tudo isso é CRUD por
 ## Estrutura do projeto
 
 ```
-crud-java/
+raw-java-crud/
 ├── .vscode/
 │   └── settings.json                 ← diz ao VS Code onde estão src, test e lib
 ├── lib/
-│   └── sqlite-jdbc-3.47.1.0.jar     ← driver do SQLite (obrigatório)
-├── produtos.db                       ← o banco de dados (criado sozinho)
+│   ├── sqlite-jdbc-3.47.1.0.jar     ← driver do SQLite (obrigatório)
+│   └── mysql-connector-j-9.6.0.jar  ← driver do MySQL (só para usar o MySQL)
+├── produtos.db                       ← o banco SQLite (criado sozinho)
+├── banco.properties.exemplo          ← modelo de configuração do MySQL (vai para o Git)
+├── banco.properties                  ← a configuração de verdade, com senha (NÃO vai para o Git)
+├── banco-teste.properties.exemplo    ← modelo do banco de testes no MySQL
+├── mysql-setup.sql                   ← cria os bancos e o usuário no MySQL
 ├── test/br/com/crud/teste/           ← os testes (etapas 4 e 5)
 │   ├── Verifica.java                 ← o "mini JUnit": confere os resultados
 │   ├── ProdutoTeste.java             ← testa as regras do Produto
@@ -67,8 +74,8 @@ crud-java/
     ├── dao/
     │   ├── ProdutoDAO.java           ← o "contrato": quais operações existem
     │   ├── ProdutoDAOMemoria.java    ← versão que guarda numa lista (etapa 1)
-    │   ├── ProdutoDAOJdbc.java       ← versão que guarda no banco (etapa 2)
-    │   └── ConnectionFactory.java    ← onde fica o banco (URL + busy_timeout)
+    │   ├── ProdutoDAOJdbc.java       ← versão que guarda no banco (SQLite ou MySQL)
+    │   └── ConnectionFactory.java    ← qual banco usar (lê o banco.properties)
     ├── app/
     │   └── Main.java                 ← menu do console (etapas 1 e 2)
     └── web/
@@ -78,7 +85,7 @@ crud-java/
         └── Json.java                 ← converte Produto ↔ JSON
 ```
 
-**A ideia principal:** cada pasta tem uma responsabilidade só. Por isso deu para trocar a lista pelo banco (etapa 2) e o console pela web (etapa 3) sem reescrever o resto.
+**A ideia principal:** cada pasta tem uma responsabilidade só. Por isso deu para trocar a lista pelo banco (etapa 2), o console pela web (etapa 3) e o SQLite pelo MySQL (etapa 7) sem reescrever o resto.
 
 ---
 
@@ -90,6 +97,7 @@ crud-java/
 - O arquivo **`sqlite-jdbc-3.47.1.0.jar`** dentro da pasta `lib`.
   Download direto: https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.47.1.0/sqlite-jdbc-3.47.1.0.jar
 - **Não precisa instalar o SQLite.** O driver já traz o SQLite dentro dele.
+- **MySQL é opcional.** Sem o arquivo `banco.properties`, o projeto usa o SQLite. Para usar o MySQL, veja a [etapa 7](#etapa-7-migrando-para-o-mysql).
 
 ### Pelo VS Code
 
@@ -133,8 +141,9 @@ java -cp "out;lib/*" br.com.crud.teste.RodarTestes
 
 ### Ver o banco
 
-Abra o `produtos.db` no **DBeaver** (Nova Conexão → SQLite → selecionar o arquivo).
-Se o Java der `database is locked`, salve ou descarte as alterações pendentes no DBeaver.
+- **SQLite:** abra o `produtos.db` no **DBeaver** (Nova Conexão → SQLite → selecionar o arquivo).
+  Se o Java der `database is locked`, salve ou descarte as alterações pendentes no DBeaver.
+- **MySQL:** Nova Conexão → MySQL → host `localhost`, porta `3306`, usuário e senha do `banco.properties`.
 
 ---
 
@@ -277,7 +286,7 @@ Sem o `.jar` aparece o erro `No suitable driver found`.
 | Instalação | Nenhuma, só o `.jar` | Precisa instalar e rodar um servidor |
 | Onde fica o banco | Um arquivo (`produtos.db`) | Dentro do servidor |
 | Usuário e senha | Não tem | Tem |
-| Trocar no projeto | — | Mudar a URL no `ConnectionFactory` + driver do MySQL |
+| Trocar no projeto | — | `banco.properties` + driver do MySQL + o `CREATE TABLE` do MySQL ([etapa 7](#etapa-7-migrando-para-o-mysql)) |
 
 ### As 4 peças do JDBC
 
@@ -887,6 +896,147 @@ curl -i -X POST localhost:8080/produtos --data-binary @grande.txt
 
 ---
 
+## Etapa 7: migrando para o MySQL
+
+### A promessa da etapa 2 era só meio verdade
+
+Na etapa 2, a ideia era: "para trocar de banco, é só mudar a URL". Trocando **só** a URL, deu:
+
+```
+java.sql.SQLSyntaxErrorException: You have an error in your SQL syntax...
+```
+
+Cada banco tem o seu **"sotaque" de SQL** (o nome técnico é **dialeto**). O básico (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WHERE`, `LIKE`) é igual em todos, mas alguns detalhes mudam.
+
+A separação em camadas ajudou muito: **todas** as diferenças ficaram em 2 arquivos (`ConnectionFactory` e `ProdutoDAOJdbc`). O `Produto`, o `Main`, a API e a interface `ProdutoDAO` não mudaram nada.
+
+### As 4 diferenças entre os bancos
+
+**1. O `CREATE TABLE`.** O DAO tem uma versão para cada banco e escolhe pelo `ConnectionFactory.ehSqlite()`:
+
+| | SQLite | MySQL |
+|---|---|---|
+| id automático | `INTEGER PRIMARY KEY AUTOINCREMENT` | `INT AUTO_INCREMENT PRIMARY KEY` |
+| nome | `TEXT` | `VARCHAR(100)` |
+| preço | `REAL` | `DECIMAL(10,2)` |
+
+- `VARCHAR(100)` é o limite de 100 caracteres do `Produto`, agora garantido **também pelo banco**.
+- `DECIMAL(10,2)` guarda os centavos **exatos**, sem o problema do `0.1 + 0.2` do `double`.
+- `CHARACTER SET utf8mb4` garante que acentos e emojis sejam guardados direito.
+
+**2. Como pegar o id gerado.** O `SELECT last_insert_rowid()` só existe no SQLite. Agora uso o jeito **padrão do JDBC**, que funciona em qualquer banco:
+
+```java
+PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);  // "me devolve o id gerado"
+ps.executeUpdate();
+ResultSet rs = ps.getGeneratedKeys();
+if (rs.next()) p.setId(rs.getInt(1));
+```
+
+**3. O `busy_timeout`.** É uma opção só do SQLite, então só é usada quando o banco é SQLite.
+
+**4. Usuário e senha.** O SQLite é só um arquivo, mas o MySQL pede login.
+
+### Onde fica a senha: `banco.properties`
+
+> **Regra:** senha nunca vai no código. O repositório é **público**, e tudo que está no código vai parar no GitHub.
+
+O `ConnectionFactory` procura um arquivo **exatamente** com o nome `banco.properties` na pasta do projeto:
+
+```properties
+url=jdbc:mysql://localhost:3306/loja
+usuario=crud
+senha=sua-senha
+```
+
+- **Se existir:** usa o banco configurado ali.
+- **Se não existir:** usa o SQLite (`produtos.db`).
+
+Ele está no `.gitignore`, então **nunca vai para o Git**. No VS Code, aparece **acinzentado**: é o sinal de que o Git está ignorando o arquivo.
+
+No repositório vai só o **`banco.properties.exemplo`**, um **modelo** com uma senha falsa. Quem baixar o projeto **copia** o modelo, tira o `.exemplo` do nome e coloca a própria senha.
+
+> **Cuidado:** não coloque a senha no `.exemplo`. Ele **vai** para o Git, e o `ConnectionFactory` nem lê esse arquivo.
+
+O `Servidor` mostra qual banco está em uso quando liga, sem mostrar a senha:
+
+```
+Servidor rodando em http://localhost:8080/produtos
+Banco: jdbc:mysql://localhost:3306/loja (usuário: crud)
+```
+
+### Testes nos dois bancos
+
+Se existir o `banco-teste.properties`, o `RodarTestes` roda os testes do DAO e de concorrência **também no MySQL**:
+
+```
+ProdutoDAO - versão com SQLite       → 13 testes ✔
+ProdutoDAO - versão com MySQL        → 13 testes ✔
+Concorrência - SQLite / MySQL        → ✔ ✔
+  55 passaram, 0 falharam
+```
+
+Sem ele, aparece "(MySQL não testado...)" e rodam só os 41 testes do SQLite e da memória.
+
+> **Atenção:** o `banco-teste.properties` precisa apontar para um banco **só de testes** (`loja_teste`). Os testes **apagam a tabela** antes de cada teste. Se apontar para o `loja`, você perde os seus produtos.
+
+### Como instalar e configurar o MySQL no Windows
+
+1. **Instale o MySQL Community Server** pelo https://dev.mysql.com/downloads/mysql/ (versão **8.4 LTS**, instalador `.msi`). Opção **Typical**.
+2. **No MySQL Configurator** (abre depois da instalação):
+   - **Type and Networking:** Development Computer, porta 3306.
+   - **Accounts and Roles:** escolha a **senha do root** e anote.
+   - **Windows Service:** deixe marcado "Configure MySQL Server as a Windows Service". O "Start at System Startup" é opcional (veja abaixo).
+   - **Apply Configuration:** Execute → Finish.
+3. **No DBeaver**, conecte como `root` (Nova Conexão → MySQL → `localhost:3306`).
+   Se der `Public Key Retrieval is not allowed`, mude `allowPublicKeyRetrieval` para `true` em **Driver properties**.
+4. **Rode o `mysql-setup.sql`** no DBeaver (abra o script, **troque a senha** e execute tudo com **Alt+X**). Ele cria:
+   - o banco `loja` (de verdade) e o `loja_teste` (só para testes),
+   - o usuário `crud`, que só tem acesso a esses dois bancos.
+
+   > **Não use o `root` no código.** Se a senha vazar, a pessoa ganha acesso a tudo.
+5. **Copie** `banco.properties.exemplo` → `banco.properties` e `banco-teste.properties.exemplo` → `banco-teste.properties`, com a senha do usuário `crud`.
+6. Garanta que o `mysql-connector-j-9.6.0.jar` está na `lib` (link no `lib/LEIA-ME.txt`).
+7. Rode o `RodarTestes`. Tem que dar **55 passaram**.
+
+A tabela `produto` **não** precisa ser criada à mão: o `ProdutoDAOJdbc` cria sozinho na primeira vez.
+
+### Ligar e desligar o MySQL (para não pesar no PC)
+
+Parado, o MySQL quase não gasta processador, mas ocupa uns **400 MB de RAM** desde que liga. Se não quiser que ele ligue junto com o Windows, desmarque "Start at System Startup" e ligue só quando for estudar:
+
+- **Pelo app Serviços:** `Win + R` → `services.msc` → **MySQL84** → botão direito → **Iniciar** / **Parar**.
+- **Pelo terminal (como administrador):**
+  ```bash
+  net start MySQL84     # liga
+  net stop MySQL84      # desliga
+  ```
+
+Se esquecer de ligar, o Java dá `Communications link failure`: é o jeito dele dizer "não tem ninguém atendendo na porta 3306".
+
+### Diferenças que aparecem no uso
+
+**O MySQL ignora acentos na busca, o SQLite não.**
+
+| Busca | MySQL | SQLite |
+|---|---|---|
+| `tenis` acha `Tênis`? | Sim | Não |
+| `TÊNIS` acha `Tênis`? | Sim | Não (o SQLite só ignora maiúsculas em letras **sem** acento) |
+
+Os testes de contrato não pegaram isso porque usam nomes sem acento (Caneta, Caderno). **Os testes só garantem o que eles testam.**
+
+**Acento na URL precisa ser codificado.** Um `curl` com `?nome=ção` escrito direto na URL não acha nada. O `ç` precisa virar `%C3%A7`. O navegador faz isso sozinho; no `curl`, use:
+
+```bash
+curl -G --data-urlencode "nome=ção" localhost:8080/produtos
+```
+
+### Pra pensar: connection pool
+
+Cada método do DAO abre uma conexão nova. No SQLite é barato (abrir um arquivo). No MySQL, cada conexão é uma conversa pela rede, com login: com muitos pedidos, isso pesa. Projetos de verdade usam um **connection pool**: um grupo de conexões abertas que são reaproveitadas, a mesma ideia da thread pool da etapa 5.
+
+---
+
 ## Erros que eu encontrei e o que aprendi com eles
 
 | Problema | Causa | Lição |
@@ -921,6 +1071,13 @@ curl -i -X POST localhost:8080/produtos --data-binary @grande.txt
 | Os dois testes do limite usavam 123 e 124 letras | Não testavam a fronteira (100 aceito, 101 recusado) | Testar exatamente nos dois lados do limite |
 | Comentário dizia 10s, o valor era 30s | Mudei o valor e esqueci o comentário | Comentário desatualizado engana quem lê |
 | Sobraram `teste.db` e `teste.db-journal` na pasta | Os testes foram interrompidos no meio de uma gravação | Pode apagar: os testes criam de novo |
+| Trocar só a URL para o MySQL deu `SQLSyntaxErrorException` | Cada banco tem seu dialeto: `AUTOINCREMENT` só existe no SQLite | Separar o SQL que muda por banco. A camada DAO concentra essas diferenças |
+| `last_insert_rowid()` não funcionava no MySQL | É uma função só do SQLite | Usar o padrão do JDBC: `RETURN_GENERATED_KEYS` + `getGeneratedKeys()` |
+| Projeto continuava no SQLite depois de "configurar" o MySQL | Coloquei a senha no `banco.properties.exemplo`, e não criei o `banco.properties` | O `.exemplo` é só modelo: **copiar** com o nome certo e colocar a senha na cópia |
+| A senha iria para o GitHub | O `.exemplo` e o `mysql-setup.sql` não estão no `.gitignore` | Senha só em arquivo ignorado. Conferir que ele aparece acinzentado no VS Code |
+| `mysql-setup.sql` criava o usuário `nome`, os `.exemplo` usavam `crud` | Troquei o nome em um arquivo e não nos outros | Os arquivos de configuração precisam combinar entre si |
+| Busca por "tenis" achava "Tênis" no MySQL, mas não no SQLite | O MySQL compara ignorando acentos, o SQLite não | Diferenças de dialeto também aparecem no comportamento, não só na sintaxe |
+| `curl` com `?nome=ção` não achava nada | Caracteres especiais na URL precisam ser codificados (`%C3%A7`) | Usar `curl -G --data-urlencode` |
 
 ---
 
@@ -964,6 +1121,15 @@ curl -i -X POST localhost:8080/produtos --data-binary @grande.txt
 | **`StackOverflowError`** | A pilha de chamadas de métodos encheu |
 | **Teste de fronteira** | Teste exatamente no limite de uma regra, dos dois lados (100 e 101) |
 | **413 Payload Too Large** | Código HTTP para "o que você mandou é grande demais" |
+| **MySQL** | Banco de dados que roda como um servidor separado, com usuários e senhas |
+| **Dialeto SQL** | O "sotaque" de cada banco: as partes do SQL que mudam de um para outro |
+| **`.properties`** | Arquivo de configuração do Java, com linhas no formato `chave=valor` |
+| **`.gitignore`** | Lista de arquivos que o Git não deve guardar (senhas, arquivos gerados) |
+| **`getGeneratedKeys()`** | Jeito padrão do JDBC de pegar o id que o banco acabou de gerar |
+| **`VARCHAR(n)`** | Texto com no máximo `n` caracteres |
+| **`DECIMAL(10,2)`** | Número com casas decimais exatas (ideal para dinheiro) |
+| **Serviço do Windows** | Programa que roda em segundo plano, como o MySQL, e pode ligar junto com o PC |
+| **Connection pool** | Grupo de conexões com o banco abertas e reaproveitadas |
 
 ---
 
@@ -975,4 +1141,6 @@ curl -i -X POST localhost:8080/produtos --data-binary @grande.txt
 - [x] Etapa 4: testes automatizados (sem JUnit)
 - [x] Etapa 5: atender vários pedidos ao mesmo tempo (thread pool)
 - [x] Etapa 6: robustez (limite do corpo, regex, `catch (Error)`, limite do nome)
-- [ ] Migrar para MySQL (instalar servidor e trocar a URL no `ConnectionFactory`)
+- [x] Etapa 7: suporte a MySQL, com configuração no `banco.properties`
+- [ ] Teste de contrato com acentos (e decidir como os DAOs devem se comportar)
+- [ ] Connection pool para o MySQL
